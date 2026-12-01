@@ -10,7 +10,7 @@ const CATS = ["Brandy", "Whisky", "Rum", "Vodka", "Gin", "Beer", "Breezer", "Win
 
 const VOLS = [
   ["1_litre", "1 Litre", 1000],
-  ["600ml", "600 ml", 600],
+  ["650ml", "650 ml", 650],
   ["full", "Full (750 ml)", 750],
   ["500ml", "500 ml", 500],
   ["half", "Half (375 ml)", 375],
