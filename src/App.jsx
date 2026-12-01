@@ -10,13 +10,15 @@ const CATS = ["Brandy", "Whisky", "Rum", "Vodka", "Gin", "Beer", "Breezer", "Win
 
 const VOLS = [
   ["1_litre", "1 Litre", 1000],
-  ["full", "Full", 750],
-  ["half", "Half", 375],
-  ["quarter", "Quarter", 180],
+  ["600ml", "600 ml", 600],
+  ["full", "Full (750 ml)", 750],
+  ["500ml", "500 ml", 500],
+  ["half", "Half (375 ml)", 375],
+  ["quarter", "Quarter (180 ml)", 180],
   ["90ml", "90 ml", 90],
-  ["60ml", "60 ml", 60]
+  ["60ml", "60 ml", 60],
+  ["330ml", "330 ml", 330]
 ];
-
 const DEFAULT_VOLS = ["full", "half", "quarter"];
 const today = () => new Date().toLocaleDateString("en-CA");
 const cash = n => "₹" + Number(n || 0).toLocaleString("en-IN");
