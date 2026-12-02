@@ -6,15 +6,27 @@ import {
   CalendarDays, RefreshCw, Pencil, Trash2
 } from "lucide-react";
 
-const CATS = ["Brandy", "Whisky", "Rum", "Vodka", "Gin", "Beer", "Breezer", "Wine"];
+const CATS = [
+  "Brandy",
+  "Whisky",
+  "Rum",
+  "Vodka",
+  "Gin",
+  "Beer",
+  "Breezer",
+  "Wine",
+  "Water & Cool Drinks"
+];
 
 const VOLS = [
+  ["2_litre", "2 Litre", 2000],
   ["1_litre", "1 Litre", 1000],
   ["650ml", "650 ml", 650],
   ["full", "Full (750 ml)", 750],
   ["500ml", "500 ml", 500],
   ["half", "Half (375 ml)", 375],
   ["quarter", "Quarter (180 ml)", 180],
+  ["250ml", "250 ml", 250],
   ["90ml", "90 ml", 90],
   ["60ml", "60 ml", 60],
   ["330ml", "330 ml", 330]
