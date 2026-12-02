@@ -162,15 +162,20 @@ export default function App() {
     L(m);
     Q(false);
   }
-
-  const list = useMemo(
-    () => brands.filter(x =>
+const list = useMemo(
+  () => brands
+    .filter(x =>
       x.active &&
       x.category === cat &&
       x.name.toLowerCase().includes(search.toLowerCase())
+    )
+    .sort((a, b) =>
+      (Number(a.display_order) || Infinity) -
+        (Number(b.display_order) || Infinity) ||
+      a.name.localeCompare(b.name)
     ),
-    [brands, cat, search]
-  );
+  [brands, cat, search]
+);
 
   function volumesFor(brandId) {
     const selected = brandVolumes[brandId];
@@ -398,6 +403,37 @@ function downloadDailyPdf() {
     await loadMaster();
   }
 
+  async function updateDisplayOrder(id, value) {
+  const order = Number(value);
+
+  if (!Number.isInteger(order) || order < 1) {
+    M("Please enter a valid order number starting from 1.");
+    return;
+  }
+
+  Q(true);
+
+  const { error } = await db
+    .from("brands")
+    .update({ display_order: order })
+    .eq("id", id);
+
+  if (error) {
+    M(error.message);
+    Q(false);
+    return;
+  }
+
+  B(old =>
+    old.map(b =>
+      b.id === id ? { ...b, display_order: order } : b
+    )
+  );
+
+  M("Display order saved successfully.");
+  Q(false);
+}
+
   async function savePrices(id, values) {
     const rows = volumesFor(id).map(v => ({
       brand_id: id,
@@ -588,15 +624,42 @@ function downloadDailyPdf() {
             </div>
             <div className="table">
               <table>
-                <thead><tr><th>Brand</th><th>Category</th><th>Available sizes</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead>
+  <tr>
+    <th>Brand</th>
+    <th>Category</th>
+    <th>Display Order</th>
+    <th>Available sizes</th>
+    <th>Status</th>
+    <th>Actions</th>
+  </tr>
+</thead>
                 <tbody>
                  {brands.filter(b =>
   b.active && b.name.toLowerCase().includes(search.toLowerCase())
 ).map(b => (
                     <tr key={b.id}>
                       <td>{b.name}</td>
-                      <td>{b.category}</td>
-                      <td>{volumesFor(b.id).map(v => v[1]).join(", ") || "No sizes selected"}</td>
+<td>{b.category}</td>
+
+<td>
+  <input
+    type="number"
+    min="1"
+    step="1"
+    placeholder="Enter number"
+    defaultValue={b.display_order || ""}
+    key={b.id + "_" + b.display_order}
+    style={{ width: "90px" }}
+    onBlur={e => {
+      if (String(e.target.value) !== String(b.display_order || "")) {
+        updateDisplayOrder(b.id, e.target.value);
+      }
+    }}
+  />
+</td>
+
+<td>{volumesFor(b.id).map(v => v[1]).join(", ") || "No sizes selected"}</td>
                       <td>{b.active ? "Active" : "Inactive"}</td>
                       <td>
                         <button className="small" onClick={() => EB({
