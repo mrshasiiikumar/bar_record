@@ -363,6 +363,37 @@ function downloadDailyPdf() {
       [key]: { ob: 0, rec: 0, cb: 0, cbEntered: false, ...old[key], cbEntered: true }
     }));
   }
+  function handleStockArrowKey(event, row, col) {
+  const key = event.key;
+
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
+    return;
+  }
+
+  event.preventDefault();
+
+  let nextRow = row;
+  let nextCol = col;
+
+  if (key === "ArrowUp") nextRow--;
+  if (key === "ArrowDown") nextRow++;
+  if (key === "ArrowLeft") nextCol--;
+  if (key === "ArrowRight") nextCol++;
+
+  // OB, Received and CB are columns 0, 1 and 2.
+  if (nextCol < 0 || nextCol > 2 || nextRow < 0) return;
+
+  const table = event.currentTarget.closest("table");
+
+  const nextInput = table?.querySelector(
+    `[data-nav-row="${nextRow}"][data-nav-col="${nextCol}"]`
+  );
+
+  if (nextInput) {
+    nextInput.focus();
+    nextInput.select();
+  }
+}
 
   async function saveDay() {
     Q(true);
