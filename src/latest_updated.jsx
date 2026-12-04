@@ -380,6 +380,37 @@ function downloadDailyPdf() {
   if (key === "ArrowLeft") nextCol--;
   if (key === "ArrowRight") nextCol++;
 
+  if (nextCol < 0 || nextCol > 2 || nextRow < 0) return;
+
+  const table = event.currentTarget.closest("table");
+
+  const nextInput = table?.querySelector(
+    `[data-nav-row="${nextRow}"][data-nav-col="${nextCol}"]`
+  );
+
+  if (nextInput) {
+    nextInput.focus();
+    nextInput.select();
+  }
+}
+
+  function handleStockArrowKey(event, row, col) {
+  const key = event.key;
+
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
+    return;
+  }
+
+  event.preventDefault();
+
+  let nextRow = row;
+  let nextCol = col;
+
+  if (key === "ArrowUp") nextRow--;
+  if (key === "ArrowDown") nextRow++;
+  if (key === "ArrowLeft") nextCol--;
+  if (key === "ArrowRight") nextCol++;
+
   // OB, Received and CB are columns 0, 1 and 2.
   if (nextCol < 0 || nextCol > 2 || nextRow < 0) return;
 
@@ -411,6 +442,7 @@ function downloadDailyPdf() {
     // no longer selected remain in the database as historical records.
     const rows = list.flatMap(b => volumesFor(b.id).map(v => {
       const x = calc(b, v);
+      const navRow = stockNavRow++;
       return {
         entry_id: e.id,
         brand_id: b.id,
@@ -614,6 +646,8 @@ function downloadDailyPdf() {
     ["print", "Print Register", Printer]
   ];
 
+  let stockNavRow = 0;
+
   return (
     <div className="shell">
       <header>
@@ -663,10 +697,30 @@ function downloadDailyPdf() {
                         <tr key={x.key}>
                           {i === 0 && <td rowSpan={available.length} className="brand">{b.name}</td>}
                           <td>{v[1]} ({v[2]} ml)</td>
-                          <td><Num value={x.x.ob} change={n => change(x.key, "ob", n)} /></td>
-                          <td><Num value={x.x.rec} change={n => change(x.key, "rec", n)} /></td>
+                          <Num
+  value={x.x.ob}
+  change={n => change(x.key, "ob", n)}
+  row={navRow}
+  col={0}
+  onArrowKey={handleStockArrowKey}
+/>
+                          <Num
+  value={x.x.rec}
+  change={n => change(x.key, "rec", n)}
+  row={navRow}
+  col={1}
+  onArrowKey={handleStockArrowKey}
+/>
                           <td className="calc">{x.total}</td>
-                          <td><Num value={x.x.cb} change={n => change(x.key, "cb", n)} max={x.total} onBlur={() => markClosingBalanceEntered(x.key)} /></td>
+<Num
+  value={x.x.cb}
+  change={n => change(x.key, "cb", n)}
+  max={x.total}
+  row={navRow}
+  col={2}
+  onArrowKey={handleStockArrowKey}
+  onBlur={() => markClosingBalanceEntered(x.key)}
+/>
                           <td className="calc">{x.sold}</td>
                           <td>{cash(x.rate)}</td>
                           <td className="amount">{cash(x.amount)}</td>
@@ -834,8 +888,21 @@ function downloadDailyPdf() {
   );
 }
 
-function Num({ value, change, max, onBlur }) {
-  return <input className="num" type="number" min="0" max={max} value={value ?? 0} onChange={e => change(e.target.value)} onBlur={onBlur} />;
+function Num({ value, change, max, onBlur, row, col, onArrowKey }) {
+  return (
+    <input
+      className="num"
+      type="number"
+      min="0"
+      max={max}
+      value={value ?? 0}
+      data-nav-row={row}
+      data-nav-col={col}
+      onChange={e => change(e.target.value)}
+      onBlur={onBlur}
+      onKeyDown={e => onArrowKey?.(e, row, col)}
+    />
+  );
 }
 
 function Stat({ label, value }) {
