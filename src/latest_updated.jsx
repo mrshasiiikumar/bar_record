@@ -178,7 +178,7 @@ export default function App() {
         }
         (previousLines || []).forEach(x => {
           const key = x.brand_id + "_" + x.volume_key;
-          if (neededKeys.has(key) && !(key in carried) && x.closing_balance_entered === true) {
+          if (neededKeys.has(key) && !(key in carried)) {
             carried[key] = Number(x.closing_balance) || 0;
           }
         });
