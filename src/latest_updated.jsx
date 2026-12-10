@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { db, configured } from "./lib/db";
 import {
   Wine, ClipboardList, Tags, IndianRupee, ChartNoAxesColumn, History,
@@ -37,6 +37,7 @@ const cash = n => "₹" + Number(n || 0).toLocaleString("en-IN");
 
 export default function App() {
   const [session, S] = useState(null);
+  const loadDayRequest = useRef(0);
   const [profile, P] = useState(null);
   const [page, G] = useState("stock");
   const [cat, C] = useState("Brandy");
@@ -78,10 +79,14 @@ export default function App() {
   }, [profile]);
 
   useEffect(() => {
-    if (profile?.role === "admin" && page === "stock") loadDay();
-    if (profile?.role === "admin" && page === "reports") loadReports();
-  }, [profile, page, date, brands.length]);
+  if (profile?.role === "admin" && page === "stock") {
+    loadDay();
+  }
 
+  if (profile?.role === "admin" && page === "reports") {
+    loadReports();
+  }
+}, [profile, page, date, brands, brandVolumes]);
   async function loadMaster() {
     Q(true);
     const [
@@ -120,6 +125,7 @@ export default function App() {
   }
 
   async function loadDay() {
+    const requestId = ++loadDayRequest.current;
     Q(true);
     const { data: entry, error } = await db.from("daily_entries")
       .select("id").eq("entry_date", date).maybeSingle();
@@ -153,13 +159,21 @@ export default function App() {
 
     // Find the latest explicitly entered closing balance independently for
     // every active brand/volume, allowing calendar dates to be skipped.
+   
+    // Find the latest saved stock entry independently for every
+    // active brand/volume, allowing calendar dates to be skipped.
     const neededKeys = new Set(brands.filter(b => b.active)
       .flatMap(b => volumesFor(b.id).map(v => b.id + "_" + v[0])));
+
     const carried = {};
+
     if (neededKeys.size) {
-      const { data: previousEntries, error: previousError } = await db.from("daily_entries")
-        .select("id").lt("entry_date", date)
+      const { data: previousEntries, error: previousError } = await db
+        .from("daily_entries")
+        .select("id")
+        .lt("entry_date", date)
         .order("entry_date", { ascending: false });
+
       if (previousError) {
         M(previousError.message);
         Q(false);
@@ -168,22 +182,62 @@ export default function App() {
 
       for (const previous of (previousEntries || [])) {
         if (Object.keys(carried).length === neededKeys.size) break;
-        const { data: previousLines, error: previousLineError } = await db.from("daily_entry_lines")
-          .select("brand_id,volume_key,closing_balance,closing_balance_entered")
+
+        const { data: previousLines, error: previousLineError } = await db
+          .from("daily_entry_lines")
+          .select("brand_id,volume_key,opening_balance,received,closing_balance,closing_balance_entered")
           .eq("entry_id", previous.id);
+
         if (previousLineError) {
           M(previousLineError.message);
           Q(false);
           return;
         }
+
         (previousLines || []).forEach(x => {
           const key = x.brand_id + "_" + x.volume_key;
+
           if (neededKeys.has(key) && !(key in carried)) {
-            carried[key] = Number(x.closing_balance) || 0;
+            if (x.closing_balance_entered === true) {
+              // CB was entered, including an intentional zero.
+              carried[key] = Number(x.closing_balance) || 0;
+            } else {
+              // CB was not entered: carry forward OB + Received.
+              carried[key] =
+                (Number(x.opening_balance) || 0) +
+                (Number(x.received) || 0);
+            }
           }
         });
       }
     }
+
+    console.log("===== CARRY FORWARD DEBUG =====");
+
+console.log("Selected date:", date);
+
+console.log("Required keys:", neededKeys.size);
+
+console.log("Successfully carried keys:", Object.keys(carried).length);
+
+console.log(
+  "Missing keys:",
+  [...neededKeys].filter(key => !(key in carried))
+);
+
+console.log(
+  "Whisky carry-forward:",
+  brands
+    .filter(b => b.active && b.category === "Whisky")
+    .map(b => ({
+      brand: b.name,
+      volumes: volumesFor(b.id).map(v => ({
+        volume: v[0],
+        carriedValue: carried[b.id + "_" + v[0]]
+      }))
+    }))
+);
+
 
     const next = {};
     brands.filter(b => b.active).forEach(b => {
@@ -203,8 +257,10 @@ export default function App() {
       if (!(key in next)) next[key] = todayLines[key];
     });
 
-    L(next);
-    Q(false);
+    if (requestId !== loadDayRequest.current) return;
+
+L(next);
+Q(false);
   }
 
 const list = useMemo(
@@ -440,7 +496,7 @@ function downloadDailyPdf() {
 
     // Upsert only currently selected sizes. Older lines for sizes that are
     // no longer selected remain in the database as historical records.
-    const rows = list.flatMap(b => volumesFor(b.id).map(v => {
+    const rows = brands.filter(b => b.active && b.category === cat).flatMap(b => volumesFor(b.id).map(v => {
       const x = calc(b, v);
       const navRow = stockNavRow++;
       return {
@@ -719,8 +775,9 @@ function downloadDailyPdf() {
   row={navRow}
   col={2}
   onArrowKey={handleStockArrowKey}
-  onBlur={() => markClosingBalanceEntered(x.key)}
+
 />
+
                           <td className="calc">{x.sold}</td>
                           <td>{cash(x.rate)}</td>
                           <td className="amount">{cash(x.amount)}</td>
