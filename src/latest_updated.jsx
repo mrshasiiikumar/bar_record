@@ -148,13 +148,15 @@ export default function App() {
         return;
       }
       (data || []).forEach(x => {
-        todayLines[x.brand_id + "_" + x.volume_key] = {
-          ob: x.opening_balance,
-          rec: x.received,
-          cb: x.closing_balance,
-          cbEntered: !!x.closing_balance_entered
-        };
-      });
+  todayLines[x.brand_id + "_" + x.volume_key] = {
+    ob: x.opening_balance,
+    rec: x.received,
+    cb: x.closing_balance_entered
+      ? x.closing_balance
+      : null,
+    cbEntered: !!x.closing_balance_entered
+  };
+});
     }
 
     // Find the latest explicitly entered closing balance independently for
@@ -402,16 +404,27 @@ function downloadDailyPdf() {
 }
 
 
-  function change(key, f, val) {
-    L(old => ({
-      ...old,
-      [key]: {
-        ob: 0, rec: 0, cb: 0, ...old[key],
-        [f]: Math.max(0, Number(val) || 0),
-        ...(f === "cb" ? { cbEntered: true } : {})
-      }
-    }));
-  }
+  
+function change(key, f, val) {
+  L(old => ({
+    ...old,
+    [key]: {
+      ob: 0,
+      rec: 0,
+      cb: null,
+      cbEntered: false,
+      ...old[key],
+
+      ...(f === "cb" && val === ""
+        ? { cb: null, cbEntered: false }
+        : {
+            [f]: Math.max(0, Number(val) || 0),
+            ...(f === "cb" ? { cbEntered: true } : {})
+          })
+    }
+  }));
+}
+
 
   function markClosingBalanceEntered(key) {
     L(old => ({
@@ -482,48 +495,87 @@ function downloadDailyPdf() {
   }
 }
 
-  async function saveDay() {
-    Q(true);
-    const { data: e, error } = await db.from("daily_entries")
-      .upsert({ entry_date: date, created_by: session.user.id }, { onConflict: "entry_date" })
-      .select("id").single();
+  
+async function saveDay() {
+  Q(true);
 
-    if (error) {
-      M(error.message);
+  // Validate that every CB has been entered.
+  const missingCB = [];
+
+  brands
+    .filter(b => b.active && b.category === cat)
+    .forEach(b => {
+      volumesFor(b.id).forEach(v => {
+        const x = calc(b, v);
+
+        if (!x.x.cbEntered || x.x.cb === null || x.x.cb === undefined) {
+          missingCB.push(`${b.name} - ${v[1] || v[0]}`);
+        }
+      });
+    });
+
+  // Stop saving if any CB is blank.
+  if (missingCB.length > 0) {
+    M(
+      "Please enter Closing Balance for:\n" +
+      missingCB.join("\n")
+    );
+    Q(false);
+    return;
+  }
+
+  const { data: e, error } = await db.from("daily_entries")
+    .upsert(
+      { entry_date: date, created_by: session.user.id },
+      { onConflict: "entry_date" }
+    )
+    .select("id")
+    .single();
+
+  if (error) {
+    M(error.message);
+    Q(false);
+    return;
+  }
+
+  // Save only currently selected sizes.
+  const rows = brands
+    .filter(b => b.active && b.category === cat)
+    .flatMap(b =>
+      volumesFor(b.id).map(v => {
+        const x = calc(b, v);
+
+        return {
+          entry_id: e.id,
+          brand_id: b.id,
+          volume_key: v[0],
+          opening_balance: x.x.ob,
+          received: x.x.rec,
+          closing_balance: x.cb,
+          closing_balance_entered: true,
+          rate: x.rate
+        };
+      })
+    );
+
+  if (rows.length) {
+    const { error: saveError } = await db
+      .from("daily_entry_lines")
+      .upsert(rows, {
+        onConflict: "entry_id,brand_id,volume_key"
+      });
+
+    if (saveError) {
+      M(saveError.message);
       Q(false);
       return;
     }
-
-    // Upsert only currently selected sizes. Older lines for sizes that are
-    // no longer selected remain in the database as historical records.
-    const rows = brands.filter(b => b.active && b.category === cat).flatMap(b => volumesFor(b.id).map(v => {
-      const x = calc(b, v);
-      const navRow = stockNavRow++;
-      return {
-        entry_id: e.id,
-        brand_id: b.id,
-        volume_key: v[0],
-        opening_balance: x.x.ob,
-        received: x.x.rec,
-        closing_balance: x.cb,
-        closing_balance_entered: !!x.x.cbEntered,
-        rate: x.rate
-      };
-    }));
-
-    if (rows.length) {
-      const { error: saveError } = await db.from("daily_entry_lines")
-        .upsert(rows, { onConflict: "entry_id,brand_id,volume_key" });
-      if (saveError) {
-        M(saveError.message);
-        Q(false);
-        return;
-      }
-    }
-
-    M("Daily entry saved. Existing records for other sizes were preserved.");
-    Q(false);
   }
+
+  M("Daily entry saved. Existing records for other sizes were preserved.");
+  Q(false);
+}
+
 
   async function saveBrand(form) {
     const selectedVolumes = form.selectedVolumes || DEFAULT_VOLS;
@@ -768,6 +820,7 @@ function downloadDailyPdf() {
   onArrowKey={handleStockArrowKey}
 />
                           <td className="calc">{x.total}</td>
+
 <Num
   value={x.x.cb}
   change={n => change(x.key, "cb", n)}
@@ -775,8 +828,9 @@ function downloadDailyPdf() {
   row={navRow}
   col={2}
   onArrowKey={handleStockArrowKey}
-
+  allowBlank={true}
 />
+
 
                           <td className="calc">{x.sold}</td>
                           <td>{cash(x.rate)}</td>
@@ -945,14 +999,15 @@ function downloadDailyPdf() {
   );
 }
 
-function Num({ value, change, max, onBlur, row, col, onArrowKey }) {
+
+function Num({ value, change, max, onBlur, row, col, onArrowKey, allowBlank = false }) {
   return (
     <input
       className="num"
       type="number"
       min="0"
       max={max}
-      value={value ?? 0}
+      value={allowBlank ? (value ?? "") : (value ?? 0)}
       data-nav-row={row}
       data-nav-col={col}
       onChange={e => change(e.target.value)}
@@ -961,6 +1016,7 @@ function Num({ value, change, max, onBlur, row, col, onArrowKey }) {
     />
   );
 }
+
 
 function Stat({ label, value }) {
   return <div><small>{label}</small><b>{value}</b></div>;
