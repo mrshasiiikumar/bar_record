@@ -1120,7 +1120,7 @@ function PriceDialog({ value, close, save }) {
             {v[1]} ({v[2]} ml) price ₹
             <input
               type="number"
-              min="0"
+              min="-"
               value={f[v[0]] ?? 0}
               onChange={e => F({ ...f, [v[0]]: e.target.value })}
             />
