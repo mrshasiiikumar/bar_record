@@ -285,15 +285,34 @@ const list = useMemo(
     return VOLS.filter(v => (selected || DEFAULT_VOLS).includes(v[0]));
   }
 
-  function calc(b, v) {
-    const key = b.id + "_" + v[0];
-    const x = { ob: 0, rec: 0, cb: 0, cbEntered: false, ...lines[key] };
-    const total = Number(x.ob) + Number(x.rec);
-    const cb = Math.min(Number(x.cb), total);
-    const sold = total - cb;
-    const rate = Number(prices[b.id]?.[v[0]] || 0);
-    return { key, x, total, cb, sold, rate, amount: sold * rate };
-  }
+  
+function calc(b, v) {
+  const key = b.id + "_" + v[0];
+
+  const x = {
+    ob: 0,
+    rec: 0,
+    cb: null,
+    cbEntered: false,
+    ...lines[key]
+  };
+
+  const total = Number(x.ob) + Number(x.rec);
+  const cb = Math.min(Number(x.cb ?? 0), total);
+  const sold = total - cb;
+  const rate = Number(prices[b.id]?.[v[0]] || 0);
+
+  return {
+    key,
+    x,
+    total,
+    cb,
+    sold,
+    rate,
+    amount: sold * rate
+  };
+}
+
 
 function downloadDailyPdf() {
   const rows = brands
