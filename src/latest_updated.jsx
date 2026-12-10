@@ -214,6 +214,33 @@ export default function App() {
       }
     }
 
+    console.log("===== CARRY FORWARD DEBUG =====");
+
+console.log("Selected date:", date);
+
+console.log("Required keys:", neededKeys.size);
+
+console.log("Successfully carried keys:", Object.keys(carried).length);
+
+console.log(
+  "Missing keys:",
+  [...neededKeys].filter(key => !(key in carried))
+);
+
+console.log(
+  "Whisky carry-forward:",
+  brands
+    .filter(b => b.active && b.category === "Whisky")
+    .map(b => ({
+      brand: b.name,
+      volumes: volumesFor(b.id).map(v => ({
+        volume: v[0],
+        carriedValue: carried[b.id + "_" + v[0]]
+      }))
+    }))
+);
+
+
     const next = {};
     brands.filter(b => b.active).forEach(b => {
       volumesFor(b.id).forEach(v => {
@@ -417,6 +444,43 @@ function change(key, f, val) {
   }));
 }
 
+
+  function markClosingBalanceEntered(key) {
+    L(old => ({
+      ...old,
+      [key]: { ob: 0, rec: 0, cb: 0, cbEntered: false, ...old[key], cbEntered: true }
+    }));
+  }
+  function handleStockArrowKey(event, row, col) {
+  const key = event.key;
+
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
+    return;
+  }
+
+  event.preventDefault();
+
+  let nextRow = row;
+  let nextCol = col;
+
+  if (key === "ArrowUp") nextRow--;
+  if (key === "ArrowDown") nextRow++;
+  if (key === "ArrowLeft") nextCol--;
+  if (key === "ArrowRight") nextCol++;
+
+  if (nextCol < 0 || nextCol > 2 || nextRow < 0) return;
+
+  const table = event.currentTarget.closest("table");
+
+  const nextInput = table?.querySelector(
+    `[data-nav-row="${nextRow}"][data-nav-col="${nextCol}"]`
+  );
+
+  if (nextInput) {
+    nextInput.focus();
+    nextInput.select();
+  }
+}
 
   function handleStockArrowKey(event, row, col) {
   const key = event.key;
@@ -709,6 +773,8 @@ async function saveDay() {
     ["print", "Print Register", Printer]
   ];
 
+  let stockNavRow = 0;
+
   return (
     <div className="shell">
       <header>
@@ -750,11 +816,10 @@ async function saveDay() {
                   <th>C.B.</th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
                 </tr></thead>
                 <tbody>
-                  {list.flatMap(b =>
-                    volumesFor(b.id).map((v, i) => ({ b, v, i }))
-                  ).map(({ b, v, i }, row) => {
+                  {list.map(b => {
+                    const available = volumesFor(b.id);
+                    return available.map((v, i) => {
                       const x = calc(b, v);
-                      const available = volumesFor(b.id);
                       return (
                         <tr key={x.key}>
                           {i === 0 && <td rowSpan={available.length} className="brand">{b.name}</td>}
@@ -762,14 +827,14 @@ async function saveDay() {
                           <Num
   value={x.x.ob}
   change={n => change(x.key, "ob", n)}
-  row={row}
+  row={navRow}
   col={0}
   onArrowKey={handleStockArrowKey}
 />
                           <Num
   value={x.x.rec}
   change={n => change(x.key, "rec", n)}
-  row={row}
+  row={navRow}
   col={1}
   onArrowKey={handleStockArrowKey}
 />
@@ -779,7 +844,7 @@ async function saveDay() {
   value={x.x.cb}
   change={n => change(x.key, "cb", n)}
   max={x.total}
-  row={row}
+  row={navRow}
   col={2}
   onArrowKey={handleStockArrowKey}
   allowBlank={true}
@@ -791,7 +856,8 @@ async function saveDay() {
                           <td className="amount">{cash(x.amount)}</td>
                         </tr>
                       );
-                    })}
+                    });
+                  })}
                 </tbody>
               </table>
             </div>
