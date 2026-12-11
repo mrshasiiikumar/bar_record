@@ -567,7 +567,7 @@ function downloadDailyPdf() {
               <table>
                 <thead><tr>
                   <th>Brand</th><th>Volume</th><th>O.B.</th><th>Rec.</th><th>Total</th>
-                  <th>C.B.</th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
+                  <th>C.B.</th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th><th>Invoice Value (₹)</th>
                 </tr></thead>
                 <tbody>
                   {list.map(b => {
