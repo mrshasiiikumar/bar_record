@@ -316,7 +316,7 @@ function downloadDailyPdf() {
             <td>${result.x.cb === "" || result.x.cb == null ? "" : result.cb}</td>
             <td>${result.sold}</td>
             <td>₹${result.rate}</td>
-            
+            <td>₹${result.amount}</td>
             <td>₹${result.invoiceValue}</td>
           </tr>
         `;
@@ -349,7 +349,7 @@ function downloadDailyPdf() {
   win.document.write(`
     <html>
     <head>
-      <title>Daily Stock Register</title>
+      <title>DAILY STATEMENT</title>
       <style>
         body { font-family: Arial; padding: 20px; }
         h1, h2, p { text-align: center; }
@@ -369,14 +369,16 @@ function downloadDailyPdf() {
       </style>
     </head>
     <body>
+      <h2>"Sri Lakshmi venkateswara swaamy prasanna:"</h2>
       <h1>GARDEN COURT BAR & RESTAURANT</h1>
-      <h2>DAILY STOCK REGISTER</h2>
+      <h2>DAILY STATEMENT</h2>
       <p>Date: ${date}</p>
 
       <table>
        <thead>
   <tr>
     <th>Brand</th>
+    <th>Category</th>
     <th>Volume</th>
     <th>O.B.</th>
     <th>Rec.</th>
@@ -386,7 +388,6 @@ function downloadDailyPdf() {
     <th>Rate (₹)</th>
     <th>Rs. (₹)</th>
     <th>Invoice Value (₹)</th>
-    <th>Amount</th>
   </tr>
 </thead>
         <tbody>
