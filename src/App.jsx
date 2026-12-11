@@ -102,14 +102,21 @@ export default function App() {
 
     B(b || []);
 
-    const priceMap = {};
-    (p || []).forEach(x => {
-      priceMap[x.brand_id] = {
-        ...(priceMap[x.brand_id] || {}),
-        [x.volume_key]: Number(x.rate)
-      };
-    });
-    R(priceMap);
+    
+      const priceMap = {};
+
+      (p || []).forEach(x => {
+        priceMap[x.brand_id] = {
+          ...(priceMap[x.brand_id] || {}),
+          [x.volume_key]: {
+            selling: Number(x.rate || 0),
+            original: Number(x.original_rate || 0)
+          }
+        };
+      });
+
+      R(priceMap);
+
 
     const volumeMap = {};
     (bv || []).forEach(x => {
@@ -140,10 +147,13 @@ export default function App() {
         return;
       }
       (data || []).forEach(x => {
-        m[x.brand_id + "_" + x.volume_key] = {
-          ob: x.opening_balance, rec: x.received, cb: x.closing_balance
-        };
-      });
+  m[x.brand_id + "_" + x.volume_key] = {
+    ob: x.opening_balance,
+    rec: x.received,
+    cb: x.closing_balance,
+    original_rate: x.original_rate
+  };
+});
     } else {
       const { data: prev } = await db.from("daily_entries")
         .select("id").lt("entry_date", date)
@@ -182,15 +192,40 @@ const list = useMemo(
     return VOLS.filter(v => (selected || DEFAULT_VOLS).includes(v[0]));
   }
 
-  function calc(b, v) {
-    const key = b.id + "_" + v[0];
-    const x = { ob: 0, rec: 0, cb: 0, ...lines[key] };
-    const total = Number(x.ob) + Number(x.rec);
-    const cb = Math.min(Number(x.cb), total);
-    const sold = total - cb;
-    const rate = Number(prices[b.id]?.[v[0]] || 0);
-    return { key, x, total, cb, sold, rate, amount: sold * rate };
-  }
+
+function calc(b, v) {
+  const key = b.id + "_" + v[0];
+  const x = { ob: 0, rec: 0, cb: 0, ...lines[key] };
+
+  const total = Number(x.ob) + Number(x.rec);
+  const cb = Math.min(Number(x.cb), total);
+  const sold = total - cb;
+
+  const brandPrice = prices[b.id]?.[v[0]] || {};
+
+  // Keep the daily saved Original Price if available.
+  const rate = Number(brandPrice.selling || 0);
+
+  const originalRate = Number(
+    x.original_rate ?? brandPrice.original ?? 0
+  );
+
+  const amount = sold * rate;
+  const invoiceValue = cb * originalRate;
+
+  return {
+    key,
+    x,
+    total,
+    cb,
+    sold,
+    rate,
+    originalRate,
+    amount,
+    invoiceValue
+  };
+}
+
 
 function downloadDailyPdf() {
   const rows = brands
@@ -211,6 +246,7 @@ function downloadDailyPdf() {
             <td>${result.sold}</td>
             <td>₹${result.rate}</td>
             <td>₹${result.amount}</td>
+            <td>₹${result.invoiceValue}</td>
           </tr>
         `;
       })
@@ -267,20 +303,21 @@ function downloadDailyPdf() {
       <p>Date: ${date}</p>
 
       <table>
-        <thead>
-          <tr>
-            <th>Brand</th>
-            <th>Category</th>
-            <th>Volume</th>
-            <th>Opening</th>
-            <th>Received</th>
-            <th>Total</th>
-            <th>Closing</th>
-            <th>Sales</th>
-            <th>Rate</th>
-            <th>Amount</th>
-          </tr>
-        </thead>
+       <thead>
+  <tr>
+    <th>Brand</th>
+    <th>Volume</th>
+    <th>O.B.</th>
+    <th>Rec. <span className="required-star">*</span></th>
+    <th>Total</th>
+    <th>C.B. <span className="required-star">*</span></th>
+    <th>Sales</th>
+    <th>Rate (₹)</th>
+    <th>Rs. (₹)</th>
+    <th>Invoice Value (₹)</th>
+    <th>Amount</th>
+  </tr>
+</thead>
         <tbody>
           ${rows}
         </tbody>
@@ -331,14 +368,15 @@ function downloadDailyPdf() {
     const rows = list.flatMap(b => volumesFor(b.id).map(v => {
       const x = calc(b, v);
       return {
-        entry_id: e.id,
-        brand_id: b.id,
-        volume_key: v[0],
-        opening_balance: x.x.ob,
-        received: x.x.rec,
-        closing_balance: x.cb,
-        rate: x.rate
-      };
+  entry_id: e.id,
+  brand_id: b.id,
+  volume_key: v[0],
+  opening_balance: x.x.ob,
+  received: x.x.rec,
+  closing_balance: x.cb,
+  rate: x.rate,
+  original_rate: x.originalRate
+};
     }));
 
     if (rows.length) {
@@ -437,28 +475,32 @@ function downloadDailyPdf() {
   Q(false);
 }
 
-  async function savePrices(id, values) {
-    const rows = volumesFor(id).map(v => ({
-      brand_id: id,
-      volume_key: v[0],
-      rate: Number(values[v[0]]) || 0
-    }));
 
-    if (!rows.length) {
-      M("Select at least one bottle size for this brand first.");
-      return;
-    }
+async function savePrices(id, values) {
+  const rows = volumesFor(id).map(v => ({
+    brand_id: id,
+    volume_key: v[0],
+    rate: Number(values[v[0]]?.selling) || 0,
+    original_rate: Number(values[v[0]]?.original) || 0
+  }));
 
-    const { error } = await db.from("brand_prices")
-      .upsert(rows, { onConflict: "brand_id,volume_key" });
-
-    if (error) M(error.message);
-    else {
-      EP(null);
-      M("Prices saved.");
-      await loadMaster();
-    }
+  if (!rows.length) {
+    M("Select at least one bottle size for this brand first.");
+    return;
   }
+
+  const { error } = await db.from("brand_prices")
+    .upsert(rows, { onConflict: "brand_id,volume_key" });
+
+  if (error) {
+    M(error.message);
+  } else {
+    EP(null);
+    M("Selling and Original Prices saved successfully.");
+    await loadMaster();
+  }
+}
+
 
   async function deactivate(id) {
     if (!confirm("Deactivate this brand? Historical entries remain.")) return;
@@ -601,6 +643,9 @@ function downloadDailyPdf() {
                           <td className="calc">{x.sold}</td>
                           <td>{cash(x.rate)}</td>
                           <td className="amount">{cash(x.amount)}</td>
+                          <td className="amount">
+                            {cash(x.invoiceValue)}
+                          </td>
                         </tr>
                       );
                     });
@@ -706,13 +751,34 @@ function downloadDailyPdf() {
                       <tr key={b.id}>
                         <td>{b.name}</td>
                         <td>{b.category}</td>
-                        <td>{available.map(v => `${v[1]}: ${cash(prices[b.id]?.[v[0]] || 0)}`).join(" | ")}</td>
+                        <td>
+  {available.map(v => {
+    const p = prices[b.id]?.[v[0]] || {};
+
+    return (
+      <div key={v[0]}>
+        <strong>{v[1]}:</strong>
+        Selling: {cash(p.selling)}
+        {" | "}
+        Original: {cash(p.original)}s
+      </div>
+    );
+  })}
+</td>
                         <td>
                           <button className="small" onClick={() => EP({
-                            brand: b,
-                            volumes: available,
-                            values: Object.fromEntries(available.map(v => [v[0], prices[b.id]?.[v[0]] || 0]))
-                          })}><Pencil /> Edit prices</button>
+  brand: b,
+  volumes: available,
+  values: Object.fromEntries(
+    available.map(v => [
+      v[0],
+      prices[b.id]?.[v[0]] || {
+        selling: 0,
+        original: 0
+      }
+    ])
+  )
+})}><Pencil /> Edit prices</button>
                         </td>
                       </tr>
                     );
@@ -891,8 +957,10 @@ function BrandDialog({ value, close, save }) {
   );
 }
 
+
 function PriceDialog({ value, close, save }) {
   const [f, F] = useState(value.values);
+
   return (
     <div className="shade">
       <form className="modal" onSubmit={e => {
@@ -900,22 +968,64 @@ function PriceDialog({ value, close, save }) {
         save(value.brand.id, f);
       }}>
         <h2>Prices — {value.brand.name}</h2>
+
         {value.volumes.map(v => (
-          <label key={v[0]}>
-            {v[1]} ({v[2]} ml) price ₹
-            <input
-              type="number"
-              min="0"
-              value={f[v[0]] ?? 0}
-              onChange={e => F({ ...f, [v[0]]: e.target.value })}
-            />
-          </label>
+          <div key={v[0]} className="price-volume">
+            <h3>{v[1]} ({v[2]} ml)</h3>
+
+            <label>
+              Selling Price (₹)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={f[v[0]]?.selling ?? 0}
+                onChange={e => F(old => ({
+                  ...old,
+                  [v[0]]: {
+                    ...old[v[0]],
+                    selling: e.target.value
+                  }
+                }))}
+              />
+            </label>
+
+            <label>
+              Original Price (₹)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={f[v[0]]?.original ?? 0}
+                onChange={e => F(old => ({
+                  ...old,
+                  [v[0]]: {
+                    ...old[v[0]],
+                    original: e.target.value
+                  }
+                }))}
+              />
+            </label>
+          </div>
         ))}
+
         <div className="actions">
-          <button type="button" className="secondary" onClick={close}>Cancel</button>
-          <button className="primary">Save prices</button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={close}
+          >
+            Cancel
+          </button>
+
+          <button className="primary">
+            Save prices
+          </button>
         </div>
       </form>
     </div>
   );
 }
+
