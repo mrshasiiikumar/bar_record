@@ -301,15 +301,18 @@ function downloadDailyPdf() {
 }
 
 
-  function change(key, f, val) {
-    L(old => ({
-      ...old,
-      [key]: {
-        ob: 0, rec: 0, cb: 0, ...old[key],
-        [f]: Math.max(0, Number(val) || 0)
-      }
-    }));
-  }
+ function change(key, f, val) {
+  L(old => ({
+    ...old,
+    [key]: {
+      ob: 0,
+      rec: 0,
+      cb: 0,
+      ...old[key],
+      [f]: val === "" ? "" : Math.max(0, Number(val) || 0)
+    }
+  }));
+}
 
   async function saveDay() {
     Q(true);
@@ -566,8 +569,8 @@ function downloadDailyPdf() {
             <div className="table">
               <table>
                 <thead><tr>
-                  <th>Brand</th><th>Volume</th><th>O.B.</th><th>Rec.</th><th>Total</th>
-                  <th>C.B.</th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
+                  <th>Brand</th><th>Volume</th><th>O.B.</th><th>Rec. <span className="required-star">*</span></th><th>Total</th>
+                  <th>C.B. <span className="required-star">*</span></th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
                 </tr></thead>
                 <tbody>
                   {list.map(b => {
@@ -579,9 +582,22 @@ function downloadDailyPdf() {
                           {i === 0 && <td rowSpan={available.length} className="brand">{b.name}</td>}
                           <td>{v[1]} ({v[2]} ml)</td>
                           <td><Num value={x.x.ob} change={n => change(x.key, "ob", n)} /></td>
-                          <td><Num value={x.x.rec} change={n => change(x.key, "rec", n)} /></td>
+                          <td>
+                            <Num
+                              value={x.x.rec}
+                              change={n => change(x.key, "rec", n)}
+                              required
+                            />
+                          </td>
                           <td className="calc">{x.total}</td>
-                          <td><Num value={x.x.cb} change={n => change(x.key, "cb", n)} max={x.total} /></td>
+                          <td>
+                            <Num
+                              value={x.x.cb}
+                              change={n => change(x.key, "cb", n)}
+                              max={x.total}
+                              required
+                            />
+                          </td>
                           <td className="calc">{x.sold}</td>
                           <td>{cash(x.rate)}</td>
                           <td className="amount">{cash(x.amount)}</td>
@@ -749,8 +765,23 @@ function downloadDailyPdf() {
   );
 }
 
-function Num({ value, change, max }) {
-  return <input className="num" type="number" min="0" max={max} value={value ?? 0} onChange={e => change(e.target.value)} />;
+function Num({ value, change, max, required = false }) {
+  return (
+    <input
+      className="num"
+      type="text"
+      inputMode="numeric"
+      value={value ?? ""}
+      required={required}
+      onChange={e => {
+        const val = e.target.value;
+
+        if (/^\d*$/.test(val)) {
+          change(val);
+        }
+      }}
+    />
+  );
 }
 
 function Stat({ label, value }) {
