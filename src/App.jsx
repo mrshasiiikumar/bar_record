@@ -321,7 +321,7 @@ function downloadDailyPdf() {
         return `
           <tr>
             <td>${brand.name}</td>
-            <td>${volume[1]} </td>
+            <td>${volume[1]}</td>
             <td>${result.x.ob}</td>
             <td>${result.x.rec}</td>
             <td>${result.total}</td>
@@ -351,6 +351,40 @@ function downloadDailyPdf() {
       ), 0
     );
 
+  // Calculate expenses for the selected date
+  const totalExpenseAmount = expenses.reduce(
+    (sum, item) => sum + (Number(item.amount) || 0),
+    0
+  );
+
+  // Calculate net sales
+  const netSalesAmount = totalAmount - totalExpenseAmount;
+
+  // Format currency
+  const formatRupees = amount =>
+    "₹" + Number(amount || 0).toLocaleString("en-IN");
+
+  // Escape expense reasons for safe HTML output
+  const escapeHtml = value =>
+    String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+
+  // Prepare expense rows
+  const expenseRows = expenses
+    .filter(x => x.reason.trim() !== "" || x.amount !== "")
+    .map((item, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${escapeHtml(item.reason)}</td>
+        <td>${formatRupees(item.amount)}</td>
+      </tr>
+    `).join("");
+
   const win = window.open("", "_blank");
 
   if (!win) {
@@ -362,45 +396,105 @@ function downloadDailyPdf() {
     <html>
     <head>
       <title>DAILY STATEMENT</title>
+
       <style>
-        body { font-family: Arial; padding: 20px; }
-        h1, h2, p { text-align: center; }
+        body {
+          font-family: Arial, sans-serif;
+          padding: 20px;
+          color: #222;
+        }
+
+        h1, h2, p {
+          text-align: center;
+        }
+
         table {
           width: 100%;
           border-collapse: collapse;
-          font-size: 8px;
+          font-size: 9px;
+          margin-top: 12px;
         }
+
         th, td {
           border: 1px solid black;
           padding: 7px;
           text-align: center;
         }
-        th { background: #eee; }
-        .totals { margin-top: 20px; font-weight: bold; }
-        @page { size: A4 portrait; margin: 10mm; }
+
+        th {
+          background: #eee;
+        }
+
+        .totals {
+          margin-top: 15px;
+          font-weight: bold;
+          font-size: 12px;
+        }
+
+        .expenses-section {
+          margin-top: 30px;
+          page-break-inside: avoid;
+        }
+
+        .expenses-section h2 {
+          text-align: left;
+          border-bottom: 2px solid black;
+          padding-bottom: 8px;
+        }
+
+        .expense-summary {
+          margin-top: 15px;
+          width: 100%;
+          font-size: 12px;
+        }
+
+        .expense-summary td {
+          padding: 10px;
+          text-align: right;
+        }
+
+        .expense-summary td:first-child {
+          text-align: left;
+        }
+
+        .net-sales {
+          font-size: 14px;
+          font-weight: bold;
+        }
+
+        @page {
+          size: A4 portrait;
+          margin: 10mm;
+        }
       </style>
     </head>
+
     <body>
+
       <h2>"Sri Lakshmi venkateswara swaamy prasanna:"</h2>
+
       <h1>GARDEN COURT BAR & RESTAURANT</h1>
+
       <h2>DAILY STATEMENT</h2>
+
       <p>Date: ${date}</p>
 
       <table>
-       <thead>
-  <tr>
-    <th>Brand</th>
-    <th>Volume</th>
-    <th>O.B.</th>
-    <th>Rec.</th>
-    <th>Total</th>
-    <th>C.B. <span className="required-star">*</span></th>
-    <th>Sales</th>
-    <th>Rate (₹)</th>
-    <th>Rs. (₹)</th>
-    <th>Invoice Value (₹)</th>
-  </tr>
-</thead>
+        <thead>
+          <tr>
+            <th>Brand</th>
+            <th>Volume</th>
+            <th>O.B.</th>
+            <th>Rec.</th>
+            <th>Total</th>
+            <th>C.B.</th>
+            <th>Sales</th>
+            <th>Rate (₹)</th>
+            <th>Rs. (₹)</th>
+            <th>Invoice Value (₹)</th>
+          </tr>
+        </thead>
+
         <tbody>
           ${rows}
         </tbody>
@@ -408,18 +502,57 @@ function downloadDailyPdf() {
 
       <div class="totals">
         Total Bottles Sold: ${totalSold}<br/><br/>
-        Total Sales Amount: ₹${totalAmount.toLocaleString("en-IN")}
+        Total Alcohol Sales: ${formatRupees(totalAmount)}
       </div>
+
+      <div class="expenses-section">
+
+        <h2>DAILY EXPENSES</h2>
+
+        <table>
+          <thead>
+            <tr>
+              <th>S.No.</th>
+              <th>Expense Reason</th>
+              <th>Amount (₹)</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${expenseRows || `
+              <tr>
+                <td colspan="3">No expenses recorded for this date.</td>
+              </tr>
+            `}
+          </tbody>
+        </table>
+
+        <table class="expense-summary">
+          <tbody>
+            <tr>
+              <td>Total Expenses</td>
+              <td>${formatRupees(totalExpenseAmount)}</td>
+            </tr>
+
+            <tr class="net-sales">
+              <td>Net Sales</td>
+              <td>${formatRupees(netSalesAmount)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+      </div>
+
     </body>
     </html>
   `);
 
   win.document.close();
+
   win.onload = () => {
     win.print();
   };
 }
-
 
  function change(key, f, val) {
   L(old => ({
