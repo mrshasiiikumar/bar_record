@@ -355,7 +355,7 @@ function downloadDailyPdf() {
         table {
           width: 100%;
           border-collapse: collapse;
-          font-size: 11px;
+          font-size: 7px;
         }
         th, td {
           border: 1px solid black;
