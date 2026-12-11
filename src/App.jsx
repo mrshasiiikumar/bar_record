@@ -824,6 +824,7 @@ async function saveExpenses() {
     x => x.reason.trim() !== "" || x.amount !== ""
   );
 
+  // Validate every expense
   const incomplete = validExpenses.some(
     x =>
       !x.reason.trim() ||
@@ -840,6 +841,7 @@ async function saveExpenses() {
   Q(true);
 
   try {
+    // Get existing expenses for the selected date
     const { data: existing, error: fetchError } = await db
       .from("daily_expenses")
       .select("id")
@@ -847,29 +849,49 @@ async function saveExpenses() {
 
     if (fetchError) throw fetchError;
 
-    const rows = validExpenses.map(x => ({
-      ...(x.id ? { id: x.id } : {}),
-      entry_date: date,
-      reason: x.reason.trim(),
-      amount: Number(x.amount),
-      created_by: session.user.id
-    }));
+    const existingIds = (existing || []).map(x => x.id);
 
-    if (rows.length > 0) {
+    // Keep IDs of expenses that already exist
+    const keepIds = validExpenses
+      .filter(x => x.id)
+      .map(x => x.id);
+
+    // Update existing expenses
+    for (const item of validExpenses.filter(x => x.id)) {
       const { error } = await db
         .from("daily_expenses")
-        .upsert(rows);
+        .update({
+          reason: item.reason.trim(),
+          amount: Number(item.amount)
+        })
+        .eq("id", item.id)
+        .eq("entry_date", date);
 
       if (error) throw error;
     }
 
-    const keepIds = rows
-      .filter(x => x.id)
-      .map(x => x.id);
+    // Insert all newly added expenses
+    const newExpenses = validExpenses
+      .filter(x => !x.id)
+      .map(x => ({
+        entry_date: date,
+        reason: x.reason.trim(),
+        amount: Number(x.amount),
+        created_by: session.user.id
+      }));
 
-    const removeIds = (existing || [])
-      .map(x => x.id)
-      .filter(id => !keepIds.includes(id));
+    if (newExpenses.length > 0) {
+      const { error } = await db
+        .from("daily_expenses")
+        .insert(newExpenses);
+
+      if (error) throw error;
+    }
+
+    // Delete expenses removed by the user
+    const removeIds = existingIds.filter(
+      id => !keepIds.includes(id)
+    );
 
     if (removeIds.length > 0) {
       const { error } = await db
@@ -880,8 +902,11 @@ async function saveExpenses() {
       if (error) throw error;
     }
 
+    // Reload saved expenses
     await loadExpenses();
-    M("Expenses saved successfully.");
+
+    M("All expenses saved successfully.");
+
   } catch (error) {
     M("Unable to save expenses: " + error.message);
   } finally {
