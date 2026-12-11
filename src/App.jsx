@@ -127,50 +127,115 @@ export default function App() {
   }
 
   async function loadDay() {
-    Q(true);
-    const { data: entry, error } = await db.from("daily_entries")
-      .select("id").eq("entry_date", date).maybeSingle();
+  Q(true);
 
-    if (error) {
-      M(error.message);
-      Q(false);
-      return;
-    }
+  try {
+    // Get the selected day's entry
+    const { data: entry, error: entryError } = await db
+      .from("daily_entries")
+      .select("id")
+      .eq("entry_date", date)
+      .maybeSingle();
 
-    const m = {};
+    if (entryError) throw entryError;
+
+    // Load existing records for the selected date
+    let currentLines = [];
+
     if (entry) {
-      const { data, error: lineError } = await db.from("daily_entry_lines")
-        .select("*").eq("entry_id", entry.id);
-      if (lineError) {
-        M(lineError.message);
-        Q(false);
-        return;
-      }
-      (data || []).forEach(x => {
-  m[x.brand_id + "_" + x.volume_key] = {
-    ob: x.closing_balance,
-    rec: 0,
-    cb: ""
-  };
-});
-    } else {
-      const { data: prev } = await db.from("daily_entries")
-        .select("id").lt("entry_date", date)
-        .order("entry_date", { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await db
+        .from("daily_entry_lines")
+        .select("*")
+        .eq("entry_id", entry.id);
 
-      if (prev) {
-        const { data } = await db.from("daily_entry_lines")
-          .select("brand_id,volume_key,closing_balance").eq("entry_id", prev.id);
-        (data || []).forEach(x => {
-          m[x.brand_id + "_" + x.volume_key] = {
-            ob: x.closing_balance, rec: 0, cb: 0
-          };
-        });
-      }
+      if (error) throw error;
+
+      currentLines = data || [];
     }
+
+    // Find all previous daily entries
+    const { data: previousEntries, error: previousError } = await db
+      .from("daily_entries")
+      .select("id, entry_date")
+      .lt("entry_date", date)
+      .order("entry_date", { ascending: false });
+
+    if (previousError) throw previousError;
+
+    const previousIds = (previousEntries || []).map(x => x.id);
+
+    // Load all previous stock records
+    let previousLines = [];
+
+    if (previousIds.length > 0) {
+      const { data, error } = await db
+        .from("daily_entry_lines")
+        .select("entry_id, brand_id, volume_key, closing_balance")
+        .in("entry_id", previousIds);
+
+      if (error) throw error;
+
+      previousLines = data || [];
+    }
+
+    // Map entry IDs to dates
+    const dateMap = {};
+
+    (previousEntries || []).forEach(x => {
+      dateMap[x.id] = x.entry_date;
+    });
+
+    // Sort records from newest to oldest
+    previousLines.sort((a, b) =>
+      dateMap[b.entry_id].localeCompare(dateMap[a.entry_id])
+    );
+
+    // Find the latest previous CB for every brand and volume
+    const previousCB = {};
+
+    previousLines.forEach(x => {
+      const key = x.brand_id + "_" + x.volume_key;
+
+      if (!Object.prototype.hasOwnProperty.call(previousCB, key)) {
+        previousCB[key] = x.closing_balance;
+      }
+    });
+
+    // Preserve today's existing REC and CB values
+    const m = {};
+
+    currentLines.forEach(x => {
+      const key = x.brand_id + "_" + x.volume_key;
+
+      m[key] = {
+        ob: x.opening_balance ?? 0,
+        rec: x.received ?? 0,
+        cb: x.closing_balance ?? "",
+        original_rate: x.original_rate
+      };
+    });
+
+    // Carry forward yesterday's latest CB into today's OB
+    Object.entries(previousCB).forEach(([key, cb]) => {
+      if (!m[key]) {
+        m[key] = {
+          ob: cb ?? 0,
+          rec: 0,
+          cb: ""
+        };
+      } else {
+        m[key].ob = cb ?? 0;
+      }
+    });
+
     L(m);
+
+  } catch (error) {
+    M("Unable to load daily stock: " + error.message);
+  } finally {
     Q(false);
   }
+}
 const list = useMemo(
   () => brands
     .filter(x =>
