@@ -377,7 +377,6 @@ function downloadDailyPdf() {
        <thead>
   <tr>
     <th>Brand</th>
-    <th>Category</th>
     <th>Volume</th>
     <th>O.B.</th>
     <th>Rec.</th>
