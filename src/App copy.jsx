@@ -279,6 +279,7 @@ function downloadDailyPdf() {
             <th>Sales</th>
             <th>Rate</th>
             <th>Amount</th>
+            <th>Invoice Value</th>
           </tr>
         </thead>
         <tbody>
