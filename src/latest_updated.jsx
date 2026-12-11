@@ -718,68 +718,75 @@ export default function App() {
               ))}
             </div>
 
-            <div className="tools">
-              <label>
-                <Search />
-                <input placeholder="Search brand" value={search} onChange={e => H(e.target.value)} />
-              </label>
-              <button className="secondary" onClick={loadDay}><RefreshCw /> Reload</button>
-            </div>
+              <div className="tools">
+  <label>
+    <Search />
+    <input placeholder="Search brand" value={search} onChange={e => H(e.target.value)} />
+  </label>
+  <button className="secondary" onClick={loadDay}><RefreshCw /> Reload</button>
+</div>
 
-            <div className="table">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Brand</th><th>Volume</th><th>O.B.</th><th>Rec.</th>
-                    <th>Total</th><th>C.B.</th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map(b => {
-                    const available = volumesFor(b.id);
-                    return available.map((v, i) => {
-                      const x = calc(b, v);
-                      const navRow = stockNavRow++;
-                      return (
-                        <tr key={x.key}>
-                          {i === 0 && (
-                            <td rowSpan={available.length} className="brand">{b.name}</td>
-                          )}
-                          <td>{v[1]} ({v[2]} ml)</td>
-                          <Num
-                            value={x.x.ob}
-                            change={n => change(x.key, "ob", n)}
-                            row={navRow}
-                            col={0}
-                            onArrowKey={handleStockArrowKey}
-                          />
-                          <Num
-                            value={x.x.rec}
-                            change={n => change(x.key, "rec", n)}
-                            row={navRow}
-                            col={1}
-                            onArrowKey={handleStockArrowKey}
-                          />
-                          <td className="calc">{x.total}</td>
-                          <input
-  type="text"
-  value={x.x.cb || ''}
-  onChange={e => change(x.key, "cb", e.target.value)}
-  data-row={navRow}
-  data-col={2}
-  onKeyDown={e => handleStockArrowKey(e, navRow, 2)}
-/>
-
-                          <td className="calc">{x.sold}</td>
-                          <td>{cash(x.rate)}</td>
-                          <td className="amount">{cash(x.amount)}</td>
-                        </tr>
-                      );
-                    });
-                  })}
-                </tbody>
-              </table>
-            </div>
+<div className="table">
+  <table>
+    <thead>
+      <tr>
+        <th>Brand</th><th>Volume</th><th>O.B.</th><th>Rec.</th>
+        <th>Total</th><th>C.B.</th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {list.map(b => {
+        const available = volumesFor(b.id);
+        return available.map((v, i) => {
+          const x = calc(b, v);
+          const navRow = stockNavRow++;
+          return (
+            <tr key={x.key}>
+              {i === 0 && (
+                <td rowSpan={available.length} className="brand">{b.name}</td>
+              )}
+              <td>{v[1]} ({v[2]} ml)</td>
+              <td>
+                <input
+                  type="text"
+                  value={x.x.ob ?? ''}
+                  onChange={e => change(x.key, "ob", e.target.value)}
+                  data-row={navRow}
+                  data-col={0}
+                  onKeyDown={e => handleStockArrowKey(e, navRow, 0)}
+                />
+              </td>
+              <td>
+                <input
+                  type="text"
+                  value={x.x.rec ?? ''}
+                  onChange={e => change(x.key, "rec", e.target.value)}
+                  data-row={navRow}
+                  data-col={1}
+                  onKeyDown={e => handleStockArrowKey(e, navRow, 1)}
+                />
+              </td>
+              <td className="calc">{x.total}</td>
+              <td>
+                <input
+                  type="text"
+                  value={x.x.cb ?? ''}
+                  onChange={e => change(x.key, "cb", e.target.value)}
+                  data-row={navRow}
+                  data-col={2}
+                  onKeyDown={e => handleStockArrowKey(e, navRow, 2)}
+                />
+              </td>
+              <td className="calc">{x.sold}</td>
+              <td>{cash(x.rate)}</td>
+              <td className="amount">{cash(x.amount)}</td>
+            </tr>
+          );
+        });
+      })}
+    </tbody>
+  </table>
+</div>
 
             <div className="totals">
               <Stat
