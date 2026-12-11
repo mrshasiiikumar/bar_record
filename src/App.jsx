@@ -195,7 +195,7 @@ const list = useMemo(
 
 function calc(b, v) {
   const key = b.id + "_" + v[0];
-  const x = { ob: 0, rec: 0, cb: 0, ...lines[key] };
+  const x = { ob: 0, rec: 0, cb: "-", ...lines[key] };
 
   const total = Number(x.ob) + Number(x.rec);
   const cb = Math.min(Number(x.cb), total);
@@ -344,7 +344,7 @@ function downloadDailyPdf() {
     [key]: {
       ob: 0,
       rec: 0,
-      cb: "-",
+      cb: 0,
       ...old[key],
       [f]: val === "" ? "" : Math.max(0, Number(val) || 0)
     }
