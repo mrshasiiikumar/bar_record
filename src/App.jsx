@@ -53,6 +53,7 @@ export default function App() {
   const [editBrand, EB] = useState(null);
   const [editPrice, EP] = useState(null);
   const [reports, RP] = useState([]);
+  const [expenses, setExpenses] = useState([]);
 
   useEffect(() => {
     if (!db) return;
@@ -77,10 +78,22 @@ export default function App() {
     if (profile?.role === "admin") loadMaster();
   }, [profile]);
 
-  useEffect(() => {
-    if (profile?.role === "admin" && page === "stock") loadDay();
-    if (profile?.role === "admin" && page === "reports") loadReports();
-  }, [profile, page, date, cat, brands.length]);
+ useEffect(() => {
+  if (profile?.role === "admin" && page === "stock") {
+    loadDay();
+  }
+
+  if (profile?.role === "admin" && page === "reports") {
+    loadReports();
+  }
+
+  if (
+    profile?.role === "admin" &&
+    (page === "stock" || page === "expenses")
+  ) {
+    loadExpenses();
+  }
+}, [profile, page, date, cat, brands.length]);
 
   async function loadMaster() {
     Q(true);
@@ -355,7 +368,7 @@ function downloadDailyPdf() {
         table {
           width: 100%;
           border-collapse: collapse;
-          font-size: 7px;
+          font-size: 8px;
         }
         th, td {
           border: 1px solid black;
@@ -612,6 +625,21 @@ async function savePrices(id, values) {
     await loadMaster();
   }
 
+async function loadExpenses() {
+  const { data, error } = await db
+    .from("daily_expenses")
+    .select("*")
+    .eq("entry_date", date)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    M("Unable to load expenses: " + error.message);
+    return;
+  }
+
+  setExpenses(data || []);
+}
+
   async function loadReports() {
     const { data } = await db.from("daily_entries")
       .select("id,entry_date").order("entry_date", { ascending: false }).limit(60);
@@ -629,6 +657,104 @@ async function savePrices(id, values) {
     }
     RP(a);
   }
+
+
+function addExpense() {
+  setExpenses(old => [
+    ...old,
+    {
+      id: null,
+      reason: "",
+      amount: ""
+    }
+  ]);
+}
+
+function updateExpense(index, field, value) {
+  setExpenses(old =>
+    old.map((item, i) =>
+      i === index
+        ? { ...item, [field]: value }
+        : item
+    )
+  );
+}
+
+function removeExpense(index) {
+  setExpenses(old =>
+    old.filter((_, i) => i !== index)
+  );
+}
+
+async function saveExpenses() {
+  const validExpenses = expenses.filter(
+    x => x.reason.trim() !== "" || x.amount !== ""
+  );
+
+  const incomplete = validExpenses.some(
+    x =>
+      !x.reason.trim() ||
+      x.amount === "" ||
+      !Number.isFinite(Number(x.amount)) ||
+      Number(x.amount) < 0
+  );
+
+  if (incomplete) {
+    M("Please enter both a valid reason and amount for every expense.");
+    return;
+  }
+
+  Q(true);
+
+  try {
+    const { data: existing, error: fetchError } = await db
+      .from("daily_expenses")
+      .select("id")
+      .eq("entry_date", date);
+
+    if (fetchError) throw fetchError;
+
+    const rows = validExpenses.map(x => ({
+      ...(x.id ? { id: x.id } : {}),
+      entry_date: date,
+      reason: x.reason.trim(),
+      amount: Number(x.amount),
+      created_by: session.user.id
+    }));
+
+    if (rows.length > 0) {
+      const { error } = await db
+        .from("daily_expenses")
+        .upsert(rows);
+
+      if (error) throw error;
+    }
+
+    const keepIds = rows
+      .filter(x => x.id)
+      .map(x => x.id);
+
+    const removeIds = (existing || [])
+      .map(x => x.id)
+      .filter(id => !keepIds.includes(id));
+
+    if (removeIds.length > 0) {
+      const { error } = await db
+        .from("daily_expenses")
+        .delete()
+        .in("id", removeIds);
+
+      if (error) throw error;
+    }
+
+    await loadExpenses();
+    M("Expenses saved successfully.");
+  } catch (error) {
+    M("Unable to save expenses: " + error.message);
+  } finally {
+    Q(false);
+  }
+}
 
   async function login(e) {
     e.preventDefault();
@@ -676,6 +802,25 @@ async function savePrices(id, values) {
     ["summary", "Sales Summary", PieChart],
     ["print", "Print Register", Printer]
   ];
+
+const dailyAlcoholSales = brands
+  .filter(b => b.active)
+  .reduce(
+    (sum, b) =>
+      sum +
+      volumesFor(b.id).reduce(
+        (total, v) => total + calc(b, v).amount,
+        0
+      ),
+    0
+  );
+
+const totalExpenses = expenses.reduce(
+  (sum, x) => sum + (Number(x.amount) || 0),
+  0
+);
+
+const netSales = dailyAlcoholSales - totalExpenses;
 
   return (
     <div className="shell">
@@ -757,11 +902,35 @@ async function savePrices(id, values) {
                 </tbody>
               </table>
             </div>
+            <div className="actions">
+  <button
+    className="secondary"
+    onClick={() => G("expenses")}
+  >
+    <IndianRupee /> Daily Expenses
+  </button>
+</div>
             <div className="totals">
               <Stat label="Total stock" value={list.reduce((s, b) => s + volumesFor(b.id).reduce((t, v) => t + calc(b, v).total, 0), 0)} />
               <Stat label="Bottles sold" value={list.reduce((s, b) => s + volumesFor(b.id).reduce((t, v) => t + calc(b, v).sold, 0), 0)} />
               <Stat label="Sales amount" value={cash(list.reduce((s, b) => s + volumesFor(b.id).reduce((t, v) => t + calc(b, v).amount, 0), 0))} />
             </div>
+            <div className="totals">
+  <Stat
+    label="Total Alcohol Sales"
+    value={cash(dailyAlcoholSales)}
+  />
+
+  <Stat
+    label="Total Expenses"
+    value={cash(totalExpenses)}
+  />
+
+  <Stat
+    label="Net Sales"
+    value={cash(netSales)}
+  />
+</div>
             <div className="actions">
   
 
@@ -775,6 +944,146 @@ async function savePrices(id, values) {
   </div>
   </section>
         )}
+
+{page === "expenses" && (
+  <section>
+    <div className="heading">
+      <div>
+        <h1>
+          <IndianRupee /> Daily Expenses
+        </h1>
+        <p>
+          Record and manage daily business expenses
+        </p>
+      </div>
+
+      <label>
+        <CalendarDays />
+        <input
+          type="date"
+          value={date}
+          onChange={e => D(e.target.value)}
+        />
+      </label>
+    </div>
+
+    <div className="tools">
+      <h3>Expense Details</h3>
+
+      <button
+        className="primary"
+        onClick={addExpense}
+      >
+        <Plus /> Add Expense
+      </button>
+    </div>
+
+    <div className="table">
+      <table className="expenses-table">
+        <thead>
+          <tr>
+            <th>S.No.</th>
+            <th>Reason for Spending</th>
+            <th>Amount (₹)</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {expenses.map((item, index) => (
+            <tr key={item.id || `new-${index}`}>
+              <td>{index + 1}</td>
+
+              <td>
+                <input
+                  type="text"
+                  placeholder="Enter reason"
+                  value={item.reason}
+                  onChange={e =>
+                    updateExpense(
+                      index,
+                      "reason",
+                      e.target.value
+                    )
+                  }
+                />
+              </td>
+
+              <td>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Enter amount"
+                  value={item.amount}
+                  onChange={e =>
+                    updateExpense(
+                      index,
+                      "amount",
+                      e.target.value
+                    )
+                  }
+                />
+              </td>
+
+              <td>
+                <button
+                  className="small danger"
+                  onClick={() => removeExpense(index)}
+                >
+                  <Trash2 /> Delete
+                </button>
+              </td>
+            </tr>
+          ))}
+
+          {expenses.length === 0 && (
+            <tr>
+              <td colSpan="4" style={{ textAlign: "center" }}>
+                No expenses added for this date.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    <div className="totals">
+      <Stat
+        label="Total Expenses"
+        value={cash(totalExpenses)}
+      />
+
+      <Stat
+        label="Alcohol Sales"
+        value={cash(dailyAlcoholSales)}
+      />
+
+      <Stat
+        label="Net Sales"
+        value={cash(netSales)}
+      />
+    </div>
+
+    <div className="actions">
+      <button
+        className="secondary"
+        onClick={() => G("stock")}
+      >
+        Back to Daily Entry
+      </button>
+
+      <button
+        className="primary"
+        disabled={busy}
+        onClick={saveExpenses}
+      >
+        <Save />
+        {busy ? "Saving..." : "Save Expenses"}
+      </button>
+    </div>
+  </section>
+)}
 
         {page === "brands" && (
           <section>
