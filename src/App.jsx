@@ -916,10 +916,7 @@ const netSales = dailyAlcoholSales - totalExpenses;
               <Stat label="Sales amount" value={cash(list.reduce((s, b) => s + volumesFor(b.id).reduce((t, v) => t + calc(b, v).amount, 0), 0))} />
             </div>
             <div className="totals">
-  <Stat
-    label="Total Alcohol Sales"
-    value={cash(dailyAlcoholSales)}
-  />
+  
 
   <Stat
     label="Total Expenses"
@@ -1054,10 +1051,7 @@ const netSales = dailyAlcoholSales - totalExpenses;
         value={cash(totalExpenses)}
       />
 
-      <Stat
-        label="Alcohol Sales"
-        value={cash(dailyAlcoholSales)}
-      />
+     
 
       <Stat
         label="Net Sales"
