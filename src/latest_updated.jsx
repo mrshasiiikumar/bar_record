@@ -846,7 +846,7 @@ export default function App() {
                       <td>{b.category}</td>
                       <td>
                         <input
-                          type="number"
+                          type="text"
                           min="1"
                           step="1"
                           placeholder="Enter number"
@@ -1081,7 +1081,7 @@ function PriceDialog({ value, close, save }) {
           <label key={v[0]}>
             {v[1]} ({v[2]} ml) price ₹
             <input
-              type="number"
+              type="text"
               min="0"
               value={f[v[0]] ?? 0}
               onChange={e => F({ ...f, [v[0]]: e.target.value })}
