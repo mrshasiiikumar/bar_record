@@ -148,10 +148,9 @@ export default function App() {
       }
       (data || []).forEach(x => {
   m[x.brand_id + "_" + x.volume_key] = {
-    ob: x.opening_balance,
-    rec: x.received,
-    cb: x.closing_balance,
-    original_rate: x.original_rate
+    ob: x.closing_balance,
+    rec: 0,
+    cb: ""
   };
 });
     } else {
@@ -195,10 +194,17 @@ const list = useMemo(
 
 function calc(b, v) {
   const key = b.id + "_" + v[0];
-  const x = { ob: 0, rec: 0, cb: "-", ...lines[key] };
+  const x = {
+  ob: 0,
+  rec: 0,
+  cb: "",
+  ...lines[key]
+};
 
   const total = Number(x.ob) + Number(x.rec);
-  const cb = Math.min(Number(x.cb), total);
+  const cb = x.cb === "" || x.cb == null
+  ? 0
+  : Math.min(Number(x.cb), total);
   const sold = total - cb;
 
   const brandPrice = prices[b.id]?.[v[0]] || {};
@@ -242,7 +248,7 @@ function downloadDailyPdf() {
             <td>${result.x.ob}</td>
             <td>${result.x.rec}</td>
             <td>${result.total}</td>
-            <td>${result.cb}</td>
+            <td>${result.x.cb === "" || result.x.cb == null ? "" : result.cb}</td>
             <td>${result.sold}</td>
             <td>₹${result.rate}</td>
             <td>₹${result.amount}</td>
@@ -344,7 +350,7 @@ function downloadDailyPdf() {
     [key]: {
       ob: 0,
       rec: 0,
-      cb: 0,
+      cb: "",
       ...old[key],
       [f]: val === "" ? "" : Math.max(0, Number(val) || 0)
     }
@@ -352,7 +358,40 @@ function downloadDailyPdf() {
 }
 
   async function saveDay() {
-    Q(true);
+
+  // Check every C.B. field in the currently selected category.
+  const missingCB = list.flatMap(b =>
+    volumesFor(b.id)
+      .filter(v => {
+        const key = b.id + "_" + v[0];
+        const cb = lines[key]?.cb;
+
+        return cb === "" || cb === null || cb === undefined;
+      })
+      .map(v => ({
+        brand: b.name,
+        category: b.category,
+        volume: v[1]
+      }))
+  );
+
+  if (missingCB.length > 0) {
+    const details = missingCB
+      .map(x => `${x.category} - ${x.brand} - ${x.volume}`)
+      .join("\n");
+
+    M(
+      `Please fill all C.B. fields before saving.\n\nMissing entries (${missingCB.length}):\n${details}`
+    );
+
+    alert(
+      `C.B. is mandatory!\n\n${details}`
+    );
+
+    return;
+  }
+
+  Q(true);
     const { data: e, error } = await db.from("daily_entries")
       .upsert({ entry_date: date, created_by: session.user.id }, { onConflict: "entry_date" })
       .select("id").single();
