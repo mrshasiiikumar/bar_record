@@ -1076,15 +1076,7 @@ const netSales = dailyAlcoholSales - totalExpenses;
             <div className="totals">
   
 
-  <Stat
-    label="Total Expenses"
-    value={cash(totalExpenses)}
-  />
-
-  <Stat
-    label="Net Sales"
-    value={cash(netSales)}
-  />
+  
 </div>
             <div className="actions">
   
