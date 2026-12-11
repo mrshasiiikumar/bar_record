@@ -140,6 +140,7 @@ export default function App() {
   }
 
   async function loadDay() {
+    if (!brands.length) return;
   Q(true);
 
   try {
@@ -166,7 +167,8 @@ export default function App() {
       currentLines = data || [];
     }
 
-    // Find all previous daily entries
+   
+    // Find all previous daily entries, newest first
     const { data: previousEntries, error: previousError } = await db
       .from("daily_entries")
       .select("id, entry_date")
@@ -175,44 +177,42 @@ export default function App() {
 
     if (previousError) throw previousError;
 
-    const previousIds = (previousEntries || []).map(x => x.id);
+    // Build the required brand-volume keys
+    const neededKeys = new Set(
+      brands.flatMap(brand =>
+        volumesFor(brand.id).map(volume =>
+          brand.id + "_" + volume[0]
+        )
+      )
+    );
 
-    // Load all previous stock records
-    let previousLines = [];
+    // Find the latest available CB for every brand and volume
+    const previousCB = {};
 
-    if (previousIds.length > 0) {
-      const { data, error } = await db
+    for (const previousEntry of previousEntries || []) {
+      const { data: rows, error } = await db
         .from("daily_entry_lines")
-        .select("entry_id, brand_id, volume_key, closing_balance")
-        .in("entry_id", previousIds);
+        .select("brand_id, volume_key, closing_balance")
+        .eq("entry_id", previousEntry.id);
 
       if (error) throw error;
 
-      previousLines = data || [];
-    }
+      (rows || []).forEach(x => {
+        const key = x.brand_id + "_" + x.volume_key;
 
-    // Map entry IDs to dates
-    const dateMap = {};
+        if (
+          neededKeys.has(key) &&
+          !Object.prototype.hasOwnProperty.call(previousCB, key)
+        ) {
+          previousCB[key] = x.closing_balance ?? 0;
+        }
+      });
 
-    (previousEntries || []).forEach(x => {
-      dateMap[x.id] = x.entry_date;
-    });
-
-    // Sort records from newest to oldest
-    previousLines.sort((a, b) =>
-      dateMap[b.entry_id].localeCompare(dateMap[a.entry_id])
-    );
-
-    // Find the latest previous CB for every brand and volume
-    const previousCB = {};
-
-    previousLines.forEach(x => {
-      const key = x.brand_id + "_" + x.volume_key;
-
-      if (!Object.prototype.hasOwnProperty.call(previousCB, key)) {
-        previousCB[key] = x.closing_balance;
+      // Stop once every required brand-volume has a latest CB
+      if (Object.keys(previousCB).length >= neededKeys.size) {
+        break;
       }
-    });
+    }
 
     // Preserve today's existing REC and CB values
     const m = {};
@@ -228,20 +228,21 @@ export default function App() {
       };
     });
 
-    // Carry forward yesterday's latest CB into today's OB
+    // Carry forward latest previous CB into today's OB
     Object.entries(previousCB).forEach(([key, cb]) => {
       if (!m[key]) {
         m[key] = {
-          ob: cb ?? 0,
+          ob: cb,
           rec: 0,
           cb: ""
         };
       } else {
-        m[key].ob = cb ?? 0;
+        m[key].ob = cb;
       }
     });
 
     L(m);
+
 
   } catch (error) {
     M("Unable to load daily stock: " + error.message);
