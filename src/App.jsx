@@ -308,7 +308,6 @@ function downloadDailyPdf() {
         return `
           <tr>
             <td>${brand.name}</td>
-            <td>${brand.category}</td>
             <td>${volume[1]} </td>
             <td>${result.x.ob}</td>
             <td>${result.x.rec}</td>
