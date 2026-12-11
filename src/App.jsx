@@ -765,7 +765,44 @@ function downloadDailyPdf() {
   );
 }
 
+
 function Num({ value, change, max, required = false }) {
+  const handleKeyDown = (e) => {
+    const directions = {
+      ArrowRight: [0, 1],
+      ArrowLeft: [0, -1],
+      ArrowDown: [1, 0],
+      ArrowUp: [-1, 0]
+    };
+
+    const direction = directions[e.key];
+    if (!direction) return;
+
+    e.preventDefault();
+
+    const current = e.currentTarget;
+    const inputs = Array.from(
+      document.querySelectorAll(".daily-entry-table input.num")
+    );
+
+    const index = inputs.indexOf(current);
+    if (index === -1) return;
+
+    const row = current.closest("tr");
+    const column = Array.from(row.querySelectorAll("input.num"))
+      .indexOf(current);
+
+    const targetRow = row.parentElement.rows[
+      Array.from(row.parentElement.rows).indexOf(row) + direction[0]
+    ];
+
+    if (direction[0] === 0) {
+      inputs[index + direction[1]]?.focus();
+    } else if (targetRow) {
+      targetRow.querySelectorAll("input.num")[column]?.focus();
+    }
+  };
+
   return (
     <input
       className="num"
@@ -773,9 +810,9 @@ function Num({ value, change, max, required = false }) {
       inputMode="numeric"
       value={value ?? ""}
       required={required}
+      onKeyDown={handleKeyDown}
       onChange={e => {
         const val = e.target.value;
-
         if (/^\d*$/.test(val)) {
           change(val);
         }
@@ -783,6 +820,7 @@ function Num({ value, change, max, required = false }) {
     />
   );
 }
+
 
 function Stat({ label, value }) {
   return <div><small>{label}</small><b>{value}</b></div>;
