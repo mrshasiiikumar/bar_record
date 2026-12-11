@@ -314,7 +314,7 @@ function downloadDailyPdf() {
     <th>Brand</th>
     <th>Volume</th>
     <th>O.B.</th>
-    <th>Rec. <span className="required-star">*</span></th>
+    <th>Rec.</th>
     <th>Total</th>
     <th>C.B. <span className="required-star">*</span></th>
     <th>Sales</th>
@@ -665,10 +665,11 @@ async function savePrices(id, values) {
                           <td><Num value={x.x.ob} change={n => change(x.key, "ob", n)} /></td>
                           <td>
                             <Num
-                              value={x.x.rec}
-                              change={n => change(x.key, "rec", n)}
-                              required
-                            />
+                            value={x.x.rec}
+                            change={n => change(x.key, "rec", n)}
+                            required
+                            className="rec-input"
+                          />
                           </td>
                           <td className="calc">{x.total}</td>
                           <td>
@@ -871,7 +872,7 @@ async function savePrices(id, values) {
 }
 
 
-function Num({ value, change, max, required = false }) {
+function Num({ value, change, max, required = false, className = "" }) {
   const handleKeyDown = (e) => {
     const directions = {
       ArrowRight: [0, 1],
@@ -910,7 +911,7 @@ function Num({ value, change, max, required = false }) {
 
   return (
     <input
-      className="num"
+      className={`num ${className}`}
       type="text"
       inputMode="numeric"
       value={value ?? ""}
