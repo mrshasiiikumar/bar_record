@@ -535,7 +535,7 @@ function downloadDailyPdf() {
             </tr>
 
             <tr class="net-sales">
-              <td>Net Sales</td>
+              <td>Final amount</td>
               <td>${formatRupees(netSalesAmount)}</td>
             </tr>
           </tbody>
