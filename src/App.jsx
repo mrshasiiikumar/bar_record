@@ -364,7 +364,7 @@ function downloadDailyPdf() {
         }
         th { background: #eee; }
         .totals { margin-top: 20px; font-weight: bold; }
-        @page { size: A4 landscape; margin: 10mm; }
+        @page { size: A4 portrait; margin: 10mm; }
       </style>
     </head>
     <body>
