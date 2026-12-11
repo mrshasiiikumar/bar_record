@@ -761,13 +761,15 @@ export default function App() {
                             onArrowKey={handleStockArrowKey}
                           />
                           <td className="calc">{x.total}</td>
-                          <Num
-                            value={x.x.cb}
-                            change={n => change(x.key, "cb", n)}
-                            row={navRow}
-                            col={2}
-                            onArrowKey={handleStockArrowKey}
-                          />
+                          <input
+  type="text"
+  value={x.x.cb || ''}
+  onChange={e => change(x.key, "cb", e.target.value)}
+  data-row={navRow}
+  data-col={2}
+  onKeyDown={e => handleStockArrowKey(e, navRow, 2)}
+/>
+
                           <td className="calc">{x.sold}</td>
                           <td>{cash(x.rate)}</td>
                           <td className="amount">{cash(x.amount)}</td>
