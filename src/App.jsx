@@ -344,7 +344,7 @@ function downloadDailyPdf() {
     [key]: {
       ob: 0,
       rec: 0,
-      cb: 0,
+      cb: "-",
       ...old[key],
       [f]: val === "" ? "" : Math.max(0, Number(val) || 0)
     }
