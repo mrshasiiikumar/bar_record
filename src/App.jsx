@@ -567,7 +567,7 @@ function downloadDailyPdf() {
               <button className="secondary" onClick={loadDay}><RefreshCw /> Reload</button>
             </div>
             <div className="table">
-              <table>
+              <table className="daily-entry-table">
                 <thead><tr>
                   <th>Brand</th><th>Volume</th><th>O.B.</th><th>Rec. <span className="required-star">*</span></th><th>Total</th>
                   <th>C.B. <span className="required-star">*</span></th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
