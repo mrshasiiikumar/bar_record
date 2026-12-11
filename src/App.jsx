@@ -316,7 +316,7 @@ function downloadDailyPdf() {
             <td>${result.x.cb === "" || result.x.cb == null ? "" : result.cb}</td>
             <td>${result.sold}</td>
             <td>₹${result.rate}</td>
-            <td>₹${result.amount}</td>
+            
             <td>₹${result.invoiceValue}</td>
           </tr>
         `;
