@@ -26,6 +26,6 @@
 }
 
 .num.rec-input:focus {
-  outline: 2px solid #ef4444;
+  outline: 2px solid white;
   background-color: #fee2e2;
 }
