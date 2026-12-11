@@ -612,7 +612,7 @@ async function savePrices(id, values) {
               <table className="daily-entry-table">
                 <thead><tr>
                   <th>Brand</th><th>Volume</th><th>O.B.</th><th>Rec. <span className="required-star">*</span></th><th>Total</th>
-                  <th>C.B. <span className="required-star">*</span></th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th>
+                  <th>C.B. <span className="required-star">*</span></th><th>Sales</th><th>Rate (₹)</th><th>Rs. (₹)</th><th>Invoice Value (₹)</th><th>Amount</th>
                 </tr></thead>
                 <tbody>
                   {list.map(b => {
