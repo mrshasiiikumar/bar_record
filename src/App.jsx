@@ -293,12 +293,16 @@ function calc(b, v) {
   // Keep the daily saved Original Price if available.
   const rate = Number(brandPrice.selling || 0);
 
-  const originalRate = Number(
-    x.original_rate ?? brandPrice.original ?? 0
-  );
+ const savedOriginalRate = Number(x.original_rate) || 0;
+const masterOriginalRate = Number(brandPrice.original) || 0;
 
-  const amount = sold * rate;
-  const invoiceValue = cb * originalRate;
+const originalRate =
+  savedOriginalRate > 0
+    ? savedOriginalRate
+    : masterOriginalRate;
+
+const amount = sold * rate;
+const invoiceValue = cb * originalRate;
 
   return {
     key,
@@ -353,6 +357,16 @@ function downloadDailyPdf() {
         (s, v) => s + calc(b, v).amount, 0
       ), 0
     );
+
+
+  const totalInvoiceValue = brands
+  .filter(b => b.active)
+  .reduce((sum, b) =>
+    sum + volumesFor(b.id).reduce(
+      (s, v) => s + calc(b, v).invoiceValue,
+      0
+    ), 0
+  );
 
   // Calculate expenses for the selected date
   const totalExpenseAmount = expenses.reduce(
@@ -505,7 +519,8 @@ function downloadDailyPdf() {
 
       <div class="totals">
         Total Bottles Sold: ${totalSold}<br/><br/>
-        Total Alcohol Sales: ${formatRupees(totalAmount)}
+        Total business amount : ${formatRupees(totalAmount)}
+        Total Invoice Value: ${formatRupees(totalInvoiceValue)}
       </div>
 
       <div class="expenses-section">
