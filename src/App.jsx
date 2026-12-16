@@ -519,8 +519,9 @@ function downloadDailyPdf() {
 
       <div class="totals">
         Total Bottles Sold: ${totalSold}<br/><br/>
-        Total business amount : ${formatRupees(totalAmount)}
-        Total Invoice Value: ${formatRupees(totalInvoiceValue)}
+        Total business amount : ${formatRupees(totalAmount)} 
+        <br>
+        Total Invoice amount : ${formatRupees(totalInvoiceValue)}
       </div>
 
       <div class="expenses-section">
